@@ -12,5 +12,8 @@ data/gs_crop3.rds
 data/gs_crop4.rds
 data/HD_CCC/
 
+images/CCC/figureA_1.rds
+images/CCC/figureC_1.rds
+
 XeniumData/
 images/frames/
