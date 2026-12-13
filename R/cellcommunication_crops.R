@@ -4,12 +4,19 @@
 # Load packages
 library("RGraphSpaceExperiment")
 library("SpatialExperiment")
+#BiocManager::install("OSTA.data")
 library("OSTA.data")
+#BiocManager::install("VisiumIO")
 library("VisiumIO")
 library("patchwork")
+#BiocManager::install("scrapper")
 library("scrapper")
+#BiocManager::install("SingleR")
 library("SingleR")
 library("sf")
+
+# Set original directory
+orig_dir <- getwd()
 
 # Set a temporary directory for download
 id <- "VisiumHD_HumanColon_Oliveira"
@@ -55,6 +62,9 @@ gse <- GraphSpaceExperiment(spe)
 # For this dataset, one coordinate unit is one full-resolution pixel
 gs_coords_unit(gse) <- c(um = metadata(spe)$scalefactors$microns_per_pixel)
 
+######################################################
+# Annotate and cluster cells
+######################################################
 # Quality control: remove cells with outlying metrics
 qc <- computeRnaQcMetrics(counts(gse), 
                           subsets = list(mito = grepl("^MT-", rownames(gse))))
@@ -114,7 +124,9 @@ pred_level2$pruned.labels[is.na(pred_level2$pruned.labels)] <- "Unassigned"
 gse$celltype_detailed <- factor(pred_level2$pruned.labels)
 
 table(gse$celltype)
-
+######################################################
+# Normalize node coordinates
+######################################################
 # Remove out-of-bounds nodes
 gse <- gs_subset_nodes(gse, y >= 1)
 
@@ -124,7 +136,8 @@ gse <- normalizeGraphSpace(gse, mar = 0, equal.mar = TRUE)
 
 # Set a reusable theme
 my_theme <- theme_gspace_coords(theme = "th3", is_norm = TRUE, 
-                                xlab = "Tissue coordinates 1", ylab = "Tissue coordinates 2")
+                                xlab = "Tissue coordinates 1", 
+                                ylab = "Tissue coordinates 2")
 
 # Set cell type colors
 types <- c("Tumor", "Endothelial", "Fibroblast", "Myeloid", 
@@ -143,68 +156,108 @@ p <- ggplot(gse) +
 p
 
 #-------------------------------------------------------------------- CROPS ----
+# Establishing roi areas:
+roi <- data.frame(
+  label = c(2,1,4,3),
+  xmin = c(0.05, 0.65, 0.80, 0.55),
+  xmax = c(0.20, 0.80, 0.95, 0.70),
+  ymin = c(0.30, 0.65, 0.20, 0.30),
+  ymax = c(0.45, 0.80, 0.35, 0.45)
+)
+
+roi$xcenter <- (roi$xmin + roi$xmax) / 2
+roi$ycenter <- (roi$ymin + roi$ymax) / 2
+
 # Plot the cropped region; a second box marks a smaller region for a closer crop
 # Plot each node at its position in the tissue
+
 p <- ggplot(gse) +
   annotation_gspace_image(gse, opacity = 0.5) +
   geom_nodespace(mapping = aes(color = celltype), size = 0.1, pch = 19) +
   scale_color_manual(values = ct_pal, name = "Cell type") +
-  annotation_gspace_scalebar(box = TRUE) +
-  annotate("rect", 
-           xmin = 0.05, xmax = 0.2, 
-           ymin = 0.3, ymax = 0.45, 
-           fill = NA, colour = "white", 
-           lty = "21", lwd = 1) +
-  annotate("rect", 
-           xmin = 0.65, xmax = 0.8,
-           ymin = 0.65, ymax = 0.8, 
-           fill = NA, colour = "white", 
-           lty = "21", lwd = 1) +
-  annotate("rect", 
-           xmin = 0.8, xmax = 0.95, 
-           ymin = 0.2, ymax = 0.35, 
-           fill = NA, colour = "white", 
-           lty = "21", lwd = 1) +
-  annotate("rect", 
-           xmin = 0.55, xmax = 0.7, 
-           ymin = 0.3, ymax = 0.45, 
-           fill = NA, colour = "white", 
-           lty = "21", lwd = 1) +
-  my_theme
+  annotation_gspace_scalebar(box = TRUE,position = "bottomleft") +
+  geom_rect(data = roi,
+    aes(xmin = xmin, xmax = xmax,ymin = ymin, ymax = ymax),
+    inherit.aes = FALSE,fill = NA,colour = "white",
+    linetype = "21",linewidth = 1) +
+  geom_text(data = roi,
+            aes(x = xcenter, y = ycenter, label = label),
+    inherit.aes = FALSE,size = 8,fontface = "bold",colour = "white")+
+  my_theme+
+  guides(color = guide_legend(override.aes = list(size = 4)))
 
 p
-
 ## Mixed crops (tumor + non tumor)
 # Crop the selected region and re-normalize coordinates
 gse_roi1 <- cropGraphSpace(gse,
-                           xmin = 0.05, xmax = 0.2, 
-                           ymin = 0.3, ymax = 0.45)
+                           xmin = 0.65, xmax = 0.8,
+                           ymin = 0.65, ymax = 0.8)
 gse_roi1 <- normalizeGraphSpace(gse_roi1, mar = 0, norm.geometry = TRUE)
 counts(gse_roi1) <- as(counts(gse_roi1), "dgCMatrix")
 logcounts(gse_roi1) <- as(logcounts(gse_roi1), "dgCMatrix")
 
 # Crop the selected region and re-normalize coordinates
 gse_roi2 <- cropGraphSpace(gse,
-                           xmin = 0.65, xmax = 0.8,
-                           ymin = 0.65, ymax = 0.8)
+                           xmin = 0.05, xmax = 0.2, 
+                           ymin = 0.3, ymax = 0.45)
 gse_roi2 <- normalizeGraphSpace(gse_roi2, mar = 0, norm.geometry = TRUE)
 counts(gse_roi2) <- as(counts(gse_roi2), "dgCMatrix")
 logcounts(gse_roi2) <- as(logcounts(gse_roi2), "dgCMatrix")
 
-## Tumor crop (mostly tumor cells)
+## Non tumor crop
 # Crop the selected region and re-normalize coordinates
 gse_roi3 <- cropGraphSpace(gse,
-                           xmin = 0.8, xmax = 0.95, 
-                           ymin = 0.2, ymax = 0.35)
+                           xmin = 0.55, xmax = 0.7, 
+                           ymin = 0.3, ymax = 0.45)
 gse_roi3 <- normalizeGraphSpace(gse_roi3, mar = 0, norm.geometry = TRUE)
 counts(gse_roi3) <- as(counts(gse_roi3), "dgCMatrix")
 logcounts(gse_roi3) <- as(logcounts(gse_roi3), "dgCMatrix")
 
-## Non tumor crop
+## Tumor crop (mostly tumor cells)
 # Crop the selected region and re-normalize coordinates
 gse_roi4 <- cropGraphSpace(gse,
-                           xmin = 0.55, xmax = 0.7, 
-                           ymin = 0.3, ymax = 0.45)
+                           xmin = 0.8, xmax = 0.95, 
+                           ymin = 0.2, ymax = 0.35)
 gse_roi4 <- normalizeGraphSpace(gse_roi4, mar = 0, norm.geometry = TRUE)
 counts(gse_roi4) <- as(counts(gse_roi4), "dgCMatrix")
 logcounts(gse_roi4) <- as(logcounts(gse_roi4), "dgCMatrix")
+####################################################################
+# Saving GSE objects
+
+# Return to the original directory
+setwd(orig_dir)
+####################################################################
+# Assays as in-memory matrices, so the saved file is self-contained
+counts(gse) <- as(counts(gse), "dgCMatrix")
+logcounts(gse) <- as(logcounts(gse), "dgCMatrix")
+
+# Save the region of interest
+save(gse, file = "data/HD_CCC/gse_spatial_global.RData")
+#####
+# Assays as in-memory matrices, so the saved file is self-contained
+counts(gse_roi1) <- as(counts(gse_roi1), "dgCMatrix")
+logcounts(gse_roi1) <- as(logcounts(gse_roi1), "dgCMatrix")
+
+# Save the region of interest
+save(gse_roi1, file = "data/HD_CCC/gs_spatial_roi1.RData")
+#####
+# Assays as in-memory matrices, so the saved file is self-contained
+counts(gse_roi2) <- as(counts(gse_roi2), "dgCMatrix")
+logcounts(gse_roi2) <- as(logcounts(gse_roi2), "dgCMatrix")
+
+# Save the region of interest
+save(gse_roi2, file = "data/HD_CCC/gs_spatial_roi2.RData")
+#####
+# Assays as in-memory matrices, so the saved file is self-contained
+counts(gse_roi3) <- as(counts(gse_roi3), "dgCMatrix")
+logcounts(gse_roi3) <- as(logcounts(gse_roi3), "dgCMatrix")
+
+# Save the region of interest
+save(gse_roi3, file = "data/HD_CCC/gs_spatial_roi3.RData")
+#####
+# Assays as in-memory matrices, so the saved file is self-contained
+counts(gse_roi4) <- as(counts(gse_roi4), "dgCMatrix")
+logcounts(gse_roi4) <- as(logcounts(gse_roi4), "dgCMatrix")
+
+# Save the region of interest
+save(gse_roi4, file = "data/HD_CCC/gs_spatial_roi4.RData")
