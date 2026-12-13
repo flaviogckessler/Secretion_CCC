@@ -1,26 +1,26 @@
-# Xenium_CellCom
+# Secretion CCC repository
 
-R workflows for exploring cell relationships in Xenium spatial transcriptomics
-data, supporting cell–cell communication analysis. The examples use RGraphSpace
-and cell segmentation polygons to inspect neighbors, measure cell geometry,
-and compare Delaunay and proximity networks.
-
-## Vignettes
-[Testing gs_neighbors() function](https://flaviogckessler.github.io/Xenium_CellCom/Vignettes/Testing_gs_neighbor_and_diameter.html)
-
-## Analysis book
-
-[Read Xenium Cell-Cell Communication Book online](https://flaviogckessler.github.io/Xenium_CellCom/Book/XeniumCellCombook.html).
-Its five chapters cover neighbor inspection, polygon geometry,
-Delaunay networks, proximity distance thresholds, and direct neighbor
-visualization. Figures and animation are embedded for offline reading.
-
-See the [Quarto source](Book/XeniumCellCombook.qmd) and
-[rendering instructions](Book/README.md) to reproduce the book.
+R repository dedicated to store data and code for secretion cell-cell communication using [RGraphSpace](https://sysbiolab.github.io/RGraphSpace/).
 
 ## Repository contents
 
 - [R](R/): analysis scripts and helper functions.
-- [Vignettes](Vignettes/): R Markdown walkthroughs of the scripts.
-- [Book](Book/): the integrated Quarto source, HTML book, and render helper.
 - [data](data/) and [images](images/): example data and analysis figures.
+
+## References
+
+Carazza-Kessler, F. G., Back, J. A., Querne, L. B. P., Santos, V. H. A., & Castro, M. A. A. (2026). RGraphSpace: Rendering graphs as coherent spatial objects in ggplot2. *Journal of Open Source Software*, 11(126), 11209. https://doi.org
+
+```bibtex
+@article{CarazzaKessler2026,
+  doi = {10.21105/joss.11209},
+  url = {https://doi.org},
+  year = {2026},
+  publisher = {The Open Journal},
+  volume = {11},
+  number = {126},
+  pages = {11209},
+  author = {Carazza-Kessler, Fl{\'a}vio Gabriel and Back, Jonathan Andr{\'e} and Querne, L. B. P. and Santos, Victor Henrique Apolonio dos and Castro, Mauro Ant{\^o}nio Alves},
+  title = {RGraphSpace: Rendering graphs as coherent spatial objects in ggplot2},
+  journal = {Journal of Open Source Software}
+}
